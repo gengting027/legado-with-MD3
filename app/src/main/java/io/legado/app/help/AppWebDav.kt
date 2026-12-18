@@ -454,28 +454,44 @@ object AppWebDav {
         bookProgressFiles.forEach {
             map[it.displayName] = it
         }
-        appDb.bookDao.all.forEach { book ->
-            val progressFileName = getProgressFileName(book.name, book.author)
-            val webDavFile = map[progressFileName]
-            webDavFile ?: return@forEach
-            if (webDavFile.lastModify <= book.syncTime) {
-                //本地同步时间大于上传时间不用同步
-                return@forEach
-            }
-            getBookProgress(book)?.let { bookProgress ->
-                if (bookProgress.durChapterIndex > book.durChapterIndex
-                    || (bookProgress.durChapterIndex == book.durChapterIndex
-                            && bookProgress.durChapterPos > book.durChapterPos)
-                ) {
-                    book.durChapterIndex = bookProgress.durChapterIndex
-                    book.durChapterPos = bookProgress.durChapterPos
-                    book.durChapterTitle = bookProgress.durChapterTitle
-                    book.durChapterTime = bookProgress.durChapterTime
-                    book.syncTime = System.currentTimeMillis()
-                    appDb.bookDao.update(book)
+        // 进度文件按作品（name_author）归档，本机同名同作者可能同时存在多个副本（共存/换源残留）。
+        // 按文件分组只下载一次，再按载荷里的 bookUrl 决定归属：
+        // 命中本机副本时只更新那个副本；旧版文件没有 bookUrl 时按作品级进度兼容更新。
+        appDb.bookDao.all
+            .groupBy { getProgressFileName(it.name, it.author) }
+            .forEach { (progressFileName, books) ->
+                val webDavFile = map[progressFileName] ?: return@forEach
+                val candidates = books.filter { webDavFile.lastModify > it.syncTime }
+                if (candidates.isEmpty()) {
+                    //本地同步时间大于上传时间不用同步
+                    return@forEach
+                }
+                val bookProgress = getBookProgress(books.first()) ?: return@forEach
+                val matchedBook = bookProgress.bookUrl
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { bookUrl -> books.firstOrNull { it.bookUrl == bookUrl } }
+                val targets = if (matchedBook != null) {
+                    candidates.filter { it.bookUrl == matchedBook.bookUrl }
+                } else {
+                    candidates
+                }
+                val syncTime = System.currentTimeMillis()
+                targets.forEach { book ->
+                    if (bookProgress.durChapterIndex > book.durChapterIndex
+                        || (bookProgress.durChapterIndex == book.durChapterIndex
+                                && bookProgress.durChapterPos > book.durChapterPos)
+                    ) {
+                        appDb.bookDao.upSyncedProgress(
+                            bookUrl = book.bookUrl,
+                            durChapterIndex = bookProgress.durChapterIndex,
+                            durChapterPos = bookProgress.durChapterPos,
+                            durChapterTitle = bookProgress.durChapterTitle,
+                            durChapterTime = bookProgress.durChapterTime,
+                            syncTime = syncTime,
+                        )
+                    }
                 }
             }
-        }
     }
 
 }

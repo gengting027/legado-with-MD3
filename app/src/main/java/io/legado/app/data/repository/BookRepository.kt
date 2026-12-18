@@ -189,6 +189,18 @@ class BookRepository(
         }
     }
 
+    /**
+     * 只推高同步时间，不整行回写书籍。
+     *
+     * 上传进度是异步完成的，期间阅读器可能已经保存了更新的进度；
+     * 用内存快照整行 update 会把新进度盖回旧值。
+     */
+    suspend fun upSyncTime(bookUrl: String, syncTime: Long) {
+        withContext(Dispatchers.IO) {
+            bookDao.upSyncTime(bookUrl, syncTime)
+        }
+    }
+
     suspend fun upVideoPlayProgress(
         bookUrl: String,
         index: Int,

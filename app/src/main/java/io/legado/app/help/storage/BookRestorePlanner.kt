@@ -98,6 +98,21 @@ private fun filterConflictingOnlineBooks(
         .mapNotNull { book -> onlineWorkKeyOf(book)?.let { it to book.bookUrl } }
         .groupBy({ it.first }, { it.second })
         .mapValues { (_, urls) -> urls.toSet() }
+    // 本机完全没有该作品时，备份里同一作品若已带有多条在架行（旧版跨设备累积的脏快照），
+    // 只恢复进度最新的一条，避免新设备/清空后的设备一恢复就出现同名重复。
+    val backupOnlyShelfWinners = restoredBooks
+        .asSequence()
+        .filterNot { it.isLocal || it.isType(BookType.notShelf) }
+        .mapNotNull { book -> onlineWorkKeyOf(book)?.let { it to book } }
+        .toList()
+        .groupBy({ it.first }, { it.second })
+        .mapValues { (_, books) ->
+            books.maxWithOrNull(
+                compareBy<Book> { it.durChapterTime }
+                    .thenBy { it.durChapterIndex }
+                    .thenBy { it.durChapterPos }
+            )!!.bookUrl
+        }
 
     return restoredBooks.filter { restoredBook ->
         if (restoredBook.isLocal) return@filter true
@@ -107,7 +122,13 @@ private fun filterConflictingOnlineBooks(
         if (existingIsTemporary == false) return@filter !isTemporary
 
         val key = onlineWorkKeyOf(restoredBook) ?: return@filter true
-        val existingGroup = existingGroups[key] ?: return@filter true
+        val existingGroup = existingGroups[key]
+        if (existingGroup == null) {
+            if (!isTemporary && backupOnlyShelfWinners[key] != restoredBook.bookUrl) {
+                return@filter false
+            }
+            return@filter true
+        }
         val backupUrls = shelvedBackupUrls[key].orEmpty()
         if (isTemporary) {
             return@filter existingIsTemporary == true && backupUrls.isEmpty()

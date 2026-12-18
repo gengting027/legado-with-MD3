@@ -9,4 +9,8 @@ class AppStartupMaintenanceUseCase(
     suspend fun deleteNotShelfBooks() {
         appStartupGateway.deleteNotShelfBooks()
     }
+
+    suspend fun convergeDuplicateShelfBooks() {
+        appStartupGateway.convergeDuplicateShelfBooks()
+    }
 }

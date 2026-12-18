@@ -35,7 +35,8 @@ class WebDavReadingProgressRepository : ReadingProgressGateway {
                 durChapterIndex = it.durChapterIndex,
                 durChapterPos = it.durChapterPos,
                 durChapterTime = it.durChapterTime,
-                durChapterTitle = it.durChapterTitle
+                durChapterTitle = it.durChapterTitle,
+                bookUrl = it.bookUrl.orEmpty()
             )
         }
     }
@@ -51,7 +52,8 @@ class WebDavReadingProgressRepository : ReadingProgressGateway {
                 durChapterIndex = progress.durChapterIndex,
                 durChapterPos = progress.durChapterPos,
                 durChapterTime = progress.durChapterTime,
-                durChapterTitle = progress.durChapterTitle
+                durChapterTitle = progress.durChapterTitle,
+                bookUrl = progress.bookUrl
             )
         )
         return if (uploaded) uploadTime else null

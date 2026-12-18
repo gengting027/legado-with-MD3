@@ -293,17 +293,23 @@ object BookController {
                 targetBook?.takeIf {
                     it.name == bookProgress.name && it.author == bookProgress.author
                 }?.let { book ->
-                    book.durChapterIndex = bookProgress.durChapterIndex
-                    book.durChapterPos = bookProgress.durChapterPos
-                    book.durChapterTitle = bookProgress.durChapterTitle
-                    book.durChapterTime = bookProgress.durChapterTime
-                    AppWebDav.uploadBookProgress(bookProgress) {
+                    // 插件通过 url 字段指定副本；载荷里补上 bookUrl 后其他设备才能知道进度归属。
+                    val progressWithBookUrl = bookProgress.copy(bookUrl = book.bookUrl)
+                    AppWebDav.uploadBookProgress(progressWithBookUrl) {
                         book.syncTime = System.currentTimeMillis()
                     }
-                    appDb.bookDao.update(book)
+                    // 只写进度列，避免整行 update 覆盖阅读器并发保存的进度和其他字段。
+                    appDb.bookDao.upSyncedProgress(
+                        bookUrl = book.bookUrl,
+                        durChapterIndex = bookProgress.durChapterIndex,
+                        durChapterPos = bookProgress.durChapterPos,
+                        durChapterTitle = bookProgress.durChapterTitle,
+                        durChapterTime = bookProgress.durChapterTime,
+                        syncTime = book.syncTime,
+                    )
                     ReadBook.book?.let {
                         if (it.bookUrl == book.bookUrl) {
-                            ReadBook.webBookProgress = bookProgress
+                            ReadBook.webBookProgress = progressWithBookUrl
                         }
                     }
                     return returnData.setData("")

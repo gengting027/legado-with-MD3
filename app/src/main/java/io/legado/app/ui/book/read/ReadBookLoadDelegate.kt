@@ -377,8 +377,9 @@ class ReadBookLoadDelegate(
 
     suspend fun uploadBookProgress(book: Book) {
         uploadReadingProgressUseCase.execute(book.toReadingProgress())?.let { uploadTime ->
-            book.syncTime = uploadTime
-            bookRepository.update(book)
+            book.syncTime = maxOf(book.syncTime, uploadTime)
+            // 上传是异步的，期间阅读器可能已保存了更新的进度；只推 syncTime，不整行覆盖。
+            bookRepository.upSyncTime(book.bookUrl, uploadTime)
         }
     }
 
@@ -388,7 +389,8 @@ class ReadBookLoadDelegate(
         durChapterIndex = durChapterIndex,
         durChapterPos = durChapterPos,
         durChapterTime = durChapterTime,
-        durChapterTitle = durChapterTitle
+        durChapterTitle = durChapterTitle,
+        bookUrl = bookUrl
     )
 
     private fun ReadingProgress.toBookProgress() = BookProgress(
@@ -397,7 +399,8 @@ class ReadBookLoadDelegate(
         durChapterIndex = durChapterIndex,
         durChapterPos = durChapterPos,
         durChapterTime = durChapterTime,
-        durChapterTitle = durChapterTitle
+        durChapterTitle = durChapterTitle,
+        bookUrl = bookUrl
     )
 
     fun changeTo(book: Book, toc: List<BookChapter>) {

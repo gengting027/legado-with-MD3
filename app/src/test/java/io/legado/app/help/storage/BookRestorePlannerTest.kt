@@ -161,6 +161,30 @@ class BookRestorePlannerTest {
     }
 
     @Test
+    fun `backup-only duplicate shelf rows collapse to newest progress when local has none`() {
+        val older = onlineBook(
+            "https://source-a/book",
+            durChapterIndex = 10,
+            durChapterTime = 1_000,
+        )
+        val newer = onlineBook(
+            "https://source-b/book",
+            durChapterIndex = 30,
+            durChapterTime = 2_000,
+        )
+
+        val plan = planBookRestore(
+            restoredBooks = listOf(older, newer),
+            existingBooks = emptyList(),
+            ignoreLocalBook = false,
+            locationStatus = { LocalBookLocationStatus.Missing },
+        )
+
+        assertEquals(listOf(newer.bookUrl), plan.booksToInsert.map { it.bookUrl })
+        assertTrue(plan.booksToDelete.isEmpty())
+    }
+
+    @Test
     fun `blank author disables online grouping`() {
         val existing = onlineBook("https://source-a/book", author = "天蚕土豆")
         val restored = onlineBook("https://source-b/book", author = "")

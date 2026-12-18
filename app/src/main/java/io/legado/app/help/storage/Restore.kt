@@ -39,6 +39,7 @@ import io.legado.app.data.entities.readRecord.ReadRecordIdentity
 import io.legado.app.data.entities.readRecord.ReadRecordSession
 import io.legado.app.data.repository.ReadRecordRepository
 import io.legado.app.domain.gateway.AppLocaleGateway
+import io.legado.app.domain.gateway.AppStartupGateway
 import io.legado.app.domain.gateway.ReadStyleGateway
 import io.legado.app.data.repository.HttpTtsRepository
 import io.legado.app.data.entities.ReadAloudVoiceEntity
@@ -157,6 +158,9 @@ object Restore : KoinComponent {
                 }
             }
         }
+        // 备份恢复后再合并一次同作品重复副本（如旧备份中已累积的重复行、书源已失效的同步残留），
+        // 合并保留最新进度，避免用户必须点开一次书才触发换源式合并。
+        get<AppStartupGateway>().convergeDuplicateShelfBooks()
         // 书签与划线/想法笔记（book_marks）视为一体，统一受既有 bookmark 忽略项控制
         if (BackupConfig.dbIsNotIgnored("bookmark")) {
             fileToListT<Bookmark>(path, "bookmark.json")?.let {

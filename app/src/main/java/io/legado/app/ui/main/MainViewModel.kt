@@ -45,7 +45,10 @@ class MainViewModel(
                 ::buildMainUiState,
             ).collect { _uiState.value = it }
         }
-        viewModelScope.launch { appStartupMaintenanceUseCase.deleteNotShelfBooks() }
+        viewModelScope.launch {
+            appStartupMaintenanceUseCase.deleteNotShelfBooks()
+            appStartupMaintenanceUseCase.convergeDuplicateShelfBooks()
+        }
     }
 
     fun onIntent(intent: MainUiIntent) {

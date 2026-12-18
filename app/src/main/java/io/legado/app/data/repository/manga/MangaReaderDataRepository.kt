@@ -266,5 +266,6 @@ class MangaReaderDataRepository(
         durChapterPos = durChapterPos,
         durChapterTime = durChapterTime,
         durChapterTitle = durChapterTitle,
+        bookUrl = bookUrl,
     )
 }

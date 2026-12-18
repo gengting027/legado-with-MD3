@@ -984,6 +984,27 @@ interface BookDao {
     @Query("UPDATE books SET syncTime = :syncTime WHERE bookUrl = :bookUrl AND syncTime < :syncTime")
     fun upSyncTime(bookUrl: String, syncTime: Long)
 
+    /**
+     * 只回写云端同步下来的阅读进度与同步时间。
+     *
+     * 不能用整行 `@Update`：进度同步与阅读器保存、目录刷新、详情页保存并发时，
+     * 旧快照会把其他字段（章节数、分组、封面等）一起覆盖回去。
+     */
+    @Query(
+        """UPDATE books SET durChapterIndex = :durChapterIndex, durChapterPos = :durChapterPos,
+        durChapterTitle = :durChapterTitle, durChapterTime = :durChapterTime,
+        syncTime = :syncTime
+        WHERE bookUrl = :bookUrl"""
+    )
+    fun upSyncedProgress(
+        bookUrl: String,
+        durChapterIndex: Int,
+        durChapterPos: Int,
+        durChapterTitle: String?,
+        durChapterTime: Long,
+        syncTime: Long,
+    )
+
     @Query("update books set `group` = :newGroupId where `group` = :oldGroupId")
     fun upGroup(oldGroupId: Long, newGroupId: Long)
 
